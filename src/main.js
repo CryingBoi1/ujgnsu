@@ -263,14 +263,44 @@ function removeFavorite(id) {
 }
 
 function navigateTo(page) {
-  document.querySelector('#palette-page').hidden = page !== 'palette';
-  document.querySelector('#gradient-page').hidden = page !== 'gradient';
   document.querySelectorAll('[data-page]').forEach((button) => {
     if (button.classList.contains('nav-link')) {
       button.classList.toggle('is-active', button.dataset.page === page);
     }
   });
   showStatus('');
+}
+
+function moveGradientButton() {
+  const button = document.querySelector('#gradient-button');
+  const bounds = button.getBoundingClientRect();
+  const margin = 12;
+  const maxLeft = Math.max(margin, document.documentElement.clientWidth - bounds.width - margin);
+  const maxTop = Math.max(margin, document.documentElement.clientHeight - bounds.height - margin);
+  let nextLeft = margin + Math.random() * (maxLeft - margin);
+  let nextTop = margin + Math.random() * (maxTop - margin);
+
+  if (Math.hypot(nextLeft - bounds.left, nextTop - bounds.top) < 80) {
+    if (maxLeft - margin >= maxTop - margin && maxLeft > margin) {
+      nextLeft = bounds.left - margin > (maxLeft - margin) / 2 ? margin : maxLeft;
+    } else if (maxTop > margin) {
+      nextTop = bounds.top - margin > (maxTop - margin) / 2 ? margin : maxTop;
+    }
+  }
+
+  if (button.style.position !== 'fixed') {
+    button.style.position = 'fixed';
+    button.style.left = `${bounds.left}px`;
+    button.style.top = `${bounds.top}px`;
+    requestAnimationFrame(() => {
+      button.style.left = `${nextLeft}px`;
+      button.style.top = `${nextTop}px`;
+    });
+    return;
+  }
+
+  button.style.left = `${nextLeft}px`;
+  button.style.top = `${nextTop}px`;
 }
 
 colorPicker.addEventListener('input', () => updateColor(colorPicker.value.toUpperCase()));
@@ -286,6 +316,7 @@ document.querySelector('#click-button').addEventListener('click', () => {
 document.querySelectorAll('[data-page]').forEach((button) => {
   button.addEventListener('click', () => navigateTo(button.dataset.page));
 });
+document.querySelector('#gradient-button').addEventListener('click', moveGradientButton);
 
 renderPalette(getPalette(colorPicker.value));
 renderFavorites();

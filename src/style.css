@@ -77,6 +77,11 @@ button {
   font-weight: 600;
 }
 
+.gradient-button {
+  z-index: 2;
+  transition: left 220ms ease, top 220ms ease, background 140ms ease, color 140ms ease;
+}
+
 .nav-link:hover,
 .nav-link.is-active {
   background: var(--soft-blue);
@@ -464,45 +469,6 @@ h2 {
   padding: 0 5px;
 }
 
-.gradient-page {
-  display: grid;
-  min-height: 58vh;
-  place-items: center;
-}
-
-.placeholder-card {
-  width: min(480px, 100%);
-  padding: 48px 40px;
-  border: 1px solid #e8ebf2;
-  border-radius: 20px;
-  background: white;
-  box-shadow: var(--shadow);
-  text-align: center;
-}
-
-.placeholder-icon {
-  display: inline-grid;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 20px;
-  place-items: center;
-  border-radius: 15px;
-  background: var(--soft-blue);
-  color: var(--accent);
-  font-size: 23px;
-}
-
-.placeholder-card h1 {
-  font-size: 32px;
-}
-
-.placeholder-card > p:not(.eyebrow) {
-  margin-bottom: 24px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
 [hidden] {
   display: none !important;
 }
@@ -572,7 +538,4 @@ h2 {
     flex-direction: column;
   }
 
-  .placeholder-card {
-    padding: 38px 23px;
-  }
 }
