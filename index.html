@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f7fb" />
+    <title>ColorPicker — палитры цветов</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="site-header">
+        <a class="brand" href="#" data-page="palette" aria-label="ColorPicker — на главную">
+          <span class="brand-mark" aria-hidden="true">●</span>
+          ColorPicker
+        </a>
+        <nav class="site-nav" aria-label="Основная навигация">
+          <button class="nav-link is-active" type="button" data-page="palette">Палитра</button>
+          <button class="nav-link" type="button" data-page="gradient">Градиент</button>
+        </nav>
+      </header>
+
+      <main>
+        <section class="page" id="palette-page">
+          <div class="intro">
+            <p class="eyebrow">ПРОСТОЙ ИНСТРУМЕНТ ДЛЯ ЦВЕТА</p>
+            <h1>Найдите свою палитру</h1>
+            <p class="intro-copy">Выберите основной цвет и получите гармоничное сочетание.</p>
+          </div>
+
+          <section class="panel color-panel" aria-labelledby="color-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">ШАГ 1</p>
+                <h2 id="color-heading">Выберите основной цвет</h2>
+              </div>
+              <label class="color-picker-control" aria-label="Выбрать цвет">
+                <input id="color-picker" type="color" value="#3b82f6" />
+              </label>
+            </div>
+            <label class="field-label" for="hex-input">HEX-код</label>
+            <div class="hex-field">
+              <span aria-hidden="true">#</span>
+              <input
+                id="hex-input"
+                type="text"
+                value="3B82F6"
+                maxlength="7"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="color-error"
+              />
+            </div>
+            <p class="field-error" id="color-error" role="alert" aria-live="polite"></p>
+          </section>
+
+          <section class="palette-section" aria-labelledby="palette-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">ШАГ 2</p>
+                <h2 id="palette-heading">Ваша палитра</h2>
+              </div>
+              <button class="button button-secondary" id="save-palette" type="button">
+                <span aria-hidden="true">♡</span> В избранное
+              </button>
+            </div>
+            <p class="section-copy">Дополнительные оттенки построены на сочетании с дополнительным цветом.</p>
+            <div class="palette-grid" id="palette-grid" aria-live="polite"></div>
+          </section>
+
+          <section class="panel favorites-panel" aria-labelledby="favorites-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">ВАША КОЛЛЕКЦИЯ</p>
+                <h2 id="favorites-heading">Избранные палитры</h2>
+              </div>
+              <span class="count-badge" id="favorites-count">0</span>
+            </div>
+            <div class="favorites-list" id="favorites-list"></div>
+          </section>
+
+          <section class="panel clicker-panel" aria-labelledby="clicker-heading">
+            <div>
+              <p class="eyebrow">НЕБОЛЬШАЯ ДОПОЛНИТЕЛЬНАЯ ФУНКЦИЯ</p>
+              <h2 id="clicker-heading">Кликер</h2>
+              <p class="section-copy">Счётчик увеличивается при каждом нажатии.</p>
+            </div>
+            <div class="clicker-controls">
+              <span class="clicker-count" id="click-count" aria-live="polite">0</span>
+              <button class="button button-primary" id="click-button" type="button">Нажать</button>
+            </div>
+          </section>
+        </section>
+
+        <section class="page gradient-page" id="gradient-page" hidden>
+          <div class="placeholder-card">
+            <span class="placeholder-icon" aria-hidden="true">↗</span>
+            <p class="eyebrow">РАЗДЕЛ В РАЗРАБОТКЕ</p>
+            <h1>Градиент</h1>
+            <p>Эта кнопка пока ведёт на отдельную страницу-заглушку. Генератор градиентов не входит в текущую версию.</p>
+            <button class="button button-primary" type="button" data-page="palette">Вернуться к палитре</button>
+          </div>
+        </section>
+
+        <p class="app-status" id="app-status" role="status" aria-live="polite"></p>
+      </main>
+
+      <footer class="site-footer">ColorPicker <span aria-hidden="true">·</span> учебный MVP</footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
