@@ -1,6 +1,3 @@
-const STORAGE_KEY = 'colorpicker-favorites';
-const HARMONY_OFFSETS = [0, 180, 150, 210, 30];
-
 const colorPicker = document.querySelector('#color-picker');
 const hexInput = document.querySelector('#hex-input');
 const colorError = document.querySelector('#color-error');
@@ -12,26 +9,16 @@ const appStatus = document.querySelector('#app-status');
 const clickCount = document.querySelector('#click-count');
 
 let currentColors = [];
+let favorites = [];
 let clicks = 0;
-let favorites = loadFavorites();
 
 function showStatus(message, isError = false) {
   appStatus.textContent = message;
   appStatus.classList.toggle('is-error', isError);
 }
 
-function normalizeHex(value) {
-  const hex = value.trim().replace(/^#/, '');
-  return /^[\da-fA-F]{6}$/.test(hex) ? `#${hex.toUpperCase()}` : null;
-}
-
 function hexToRgb(hex) {
-  const normalized = normalizeHex(hex);
-  if (!normalized) {
-    throw new Error('Невозможно преобразовать некорректный HEX-код.');
-  }
-
-  const value = normalized.slice(1);
+  const value = hex.replace('#', '');
   return {
     r: Number.parseInt(value.slice(0, 2), 16),
     g: Number.parseInt(value.slice(2, 4), 16),
@@ -39,71 +26,27 @@ function hexToRgb(hex) {
   };
 }
 
-function rgbToHsl({ r, g, b }) {
-  const red = r / 255;
-  const green = g / 255;
-  const blue = b / 255;
-  const max = Math.max(red, green, blue);
-  const min = Math.min(red, green, blue);
-  const delta = max - min;
-  let hue = 0;
-  let saturation = 0;
-  const lightness = (max + min) / 2;
-
-  if (delta !== 0) {
-    saturation = delta / (1 - Math.abs(2 * lightness - 1));
-    if (max === red) {
-      hue = ((green - blue) / delta) % 6;
-    } else if (max === green) {
-      hue = (blue - red) / delta + 2;
-    } else {
-      hue = (red - green) / delta + 4;
+async function loadPalette(hex) {
+  try {
+    const response = await fetch(`/api/palette?hex=${encodeURIComponent(hex)}`);
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Не удалось построить палитру.');
     }
-    hue *= 60;
+    renderPalette(data.colors, data.textColors);
+  } catch (error) {
+    currentColors = [];
+    paletteGrid.replaceChildren();
+    colorError.textContent = error.message;
+    hexInput.setAttribute('aria-invalid', 'true');
   }
-
-  return { h: (hue + 360) % 360, s: saturation * 100, l: lightness * 100 };
 }
 
-function hslToHex(hue, saturation, lightness) {
-  const h = ((hue % 360) + 360) % 360;
-  const s = saturation / 100;
-  const l = lightness / 100;
-  const chroma = (1 - Math.abs(2 * l - 1)) * s;
-  const x = chroma * (1 - Math.abs((h / 60) % 2 - 1));
-  const match = l - chroma / 2;
-  let channels;
-
-  if (h < 60) channels = [chroma, x, 0];
-  else if (h < 120) channels = [x, chroma, 0];
-  else if (h < 180) channels = [0, chroma, x];
-  else if (h < 240) channels = [0, x, chroma];
-  else if (h < 300) channels = [x, 0, chroma];
-  else channels = [chroma, 0, x];
-
-  return `#${channels
-    .map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase()}`;
-}
-
-function getPalette(hex) {
-  const base = rgbToHsl(hexToRgb(hex));
-  return HARMONY_OFFSETS.map((offset, index) => {
-    if (index === 0) return normalizeHex(hex);
-    return hslToHex(base.h + offset, base.s, base.l);
-  });
-}
-
-function getTextColor(hex) {
-  const { r, g, b } = hexToRgb(hex);
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luminance > 0.55 ? '#172033' : '#FFFFFF';
-}
-
-function renderPalette(colors) {
+function renderPalette(colors, textColors) {
   currentColors = colors;
   paletteGrid.replaceChildren();
+  colorError.textContent = '';
+  hexInput.removeAttribute('aria-invalid');
 
   colors.forEach((hex, index) => {
     const rgb = hexToRgb(hex);
@@ -113,7 +56,7 @@ function renderPalette(colors) {
     const swatch = document.createElement('div');
     swatch.className = 'color-swatch';
     swatch.style.backgroundColor = hex;
-    swatch.style.color = getTextColor(hex);
+    swatch.style.color = textColors[index];
     const name = document.createElement('span');
     name.textContent = index === 0 ? 'Основной' : `Цвет ${index + 1}`;
     const value = document.createElement('strong');
@@ -151,50 +94,30 @@ function createCopyButton(label, value) {
 }
 
 function updateColor(hex) {
-  colorError.textContent = '';
-  hexInput.removeAttribute('aria-invalid');
   hexInput.value = hex.slice(1);
   colorPicker.value = hex;
-  renderPalette(getPalette(hex));
+  loadPalette(hex);
 }
 
 function validateHexInput() {
-  const hex = normalizeHex(hexInput.value);
-  if (!hex) {
+  const value = hexInput.value.trim().replace(/^#/, '');
+  if (!/^[\da-fA-F]{6}$/.test(value)) {
     currentColors = [];
     colorError.textContent = 'Введите HEX-код из 6 символов, например 3B82F6.';
     hexInput.setAttribute('aria-invalid', 'true');
     return;
   }
-  updateColor(hex);
+  updateColor(`#${value.toUpperCase()}`);
 }
 
-function loadFavorites() {
+async function loadFavorites() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) return [];
-    const parsed = JSON.parse(stored);
-    if (!Array.isArray(parsed) || parsed.some((item) =>
-      !item || typeof item.id !== 'string' || !Array.isArray(item.colors) ||
-      item.colors.length !== HARMONY_OFFSETS.length ||
-      item.colors.some((color) => !normalizeHex(color))
-    )) {
-      throw new Error('В сохранённых палитрах обнаружены некорректные данные.');
-    }
-    return parsed;
+    const response = await fetch('/api/favorites');
+    if (!response.ok) throw new Error('Не удалось прочитать избранные палитры.');
+    favorites = await response.json();
+    renderFavorites();
   } catch (error) {
-    showStatus(error.message || 'Не удалось прочитать избранные палитры.', true);
-    return [];
-  }
-}
-
-function persistFavorites(nextFavorites) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextFavorites));
-    return true;
-  } catch (error) {
-    showStatus(error.message || 'Не удалось сохранить избранные палитры.', true);
-    return false;
+    showStatus(error.message, true);
   }
 }
 
@@ -230,35 +153,43 @@ function renderFavorites() {
     removeButton.className = 'text-button';
     removeButton.type = 'button';
     removeButton.textContent = 'Удалить';
-    removeButton.setAttribute('aria-label', `Удалить палитру ${favorite.colors[0]} из избранного`);
     removeButton.addEventListener('click', () => removeFavorite(favorite.id));
     item.append(swatches, label, removeButton);
     favoritesList.append(item);
   });
 }
 
-function saveFavorite() {
-  if (currentColors.length !== HARMONY_OFFSETS.length) {
+async function saveFavorite() {
+  if (currentColors.length !== 5) {
     showStatus('Сначала выберите корректный цвет.', true);
     return;
   }
-  const updatedFavorites = [{
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    colors: [...currentColors],
-  }, ...favorites];
-  if (persistFavorites(updatedFavorites)) {
-    favorites = updatedFavorites;
-    renderFavorites();
+  try {
+    const response = await fetch('/api/favorites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ colors: currentColors }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось сохранить палитру.');
+    await loadFavorites();
     showStatus('Палитра добавлена в избранное.');
+  } catch (error) {
+    showStatus(error.message, true);
   }
 }
 
-function removeFavorite(id) {
-  const updatedFavorites = favorites.filter((favorite) => favorite.id !== id);
-  if (persistFavorites(updatedFavorites)) {
-    favorites = updatedFavorites;
-    renderFavorites();
+async function removeFavorite(id) {
+  try {
+    const response = await fetch(`/api/favorites/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось удалить палитру.');
+    await loadFavorites();
     showStatus('Палитра удалена из избранного.');
+  } catch (error) {
+    showStatus(error.message, true);
   }
 }
 
@@ -318,5 +249,5 @@ document.querySelectorAll('[data-page]').forEach((button) => {
 });
 document.querySelector('#gradient-button').addEventListener('click', moveGradientButton);
 
-renderPalette(getPalette(colorPicker.value));
-renderFavorites();
+loadPalette(colorPicker.value);
+loadFavorites();
