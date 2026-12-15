@@ -2,14 +2,10 @@ const colorPicker = document.querySelector('#color-picker');
 const hexInput = document.querySelector('#hex-input');
 const colorError = document.querySelector('#color-error');
 const paletteGrid = document.querySelector('#palette-grid');
-const saveButton = document.querySelector('#save-palette');
-const favoritesList = document.querySelector('#favorites-list');
-const favoritesCount = document.querySelector('#favorites-count');
+const paletteGradient = document.querySelector('#palette-gradient');
 const appStatus = document.querySelector('#app-status');
 const clickCount = document.querySelector('#click-count');
 
-let currentColors = [];
-let favorites = [];
 let clicks = 0;
 
 function showStatus(message, isError = false) {
@@ -35,18 +31,22 @@ async function loadPalette(hex) {
     }
     renderPalette(data.colors, data.textColors);
   } catch (error) {
-    currentColors = [];
     paletteGrid.replaceChildren();
+    paletteGradient.style.background = '';
+    paletteGradient.removeAttribute('aria-label');
     colorError.textContent = error.message;
     hexInput.setAttribute('aria-invalid', 'true');
   }
 }
 
 function renderPalette(colors, textColors) {
-  currentColors = colors;
   paletteGrid.replaceChildren();
   colorError.textContent = '';
   hexInput.removeAttribute('aria-invalid');
+  paletteGradient.style.background = `linear-gradient(90deg, ${colors
+    .map((color, index) => `${color} ${(index / (colors.length - 1)) * 100}%`)
+    .join(', ')})`;
+  paletteGradient.setAttribute('aria-label', `Градиент из цветов: ${colors.join(', ')}`);
 
   colors.forEach((hex, index) => {
     const rgb = hexToRgb(hex);
@@ -102,7 +102,6 @@ function updateColor(hex) {
 function validateHexInput() {
   const value = hexInput.value.trim().replace(/^#/, '');
   if (!/^[\da-fA-F]{6}$/.test(value)) {
-    currentColors = [];
     colorError.textContent = 'Введите HEX-код из 6 символов, например 3B82F6.';
     hexInput.setAttribute('aria-invalid', 'true');
     return;
@@ -110,128 +109,14 @@ function validateHexInput() {
   updateColor(`#${value.toUpperCase()}`);
 }
 
-async function loadFavorites() {
-  try {
-    const response = await fetch('/api/favorites');
-    if (!response.ok) throw new Error('Не удалось прочитать избранные палитры.');
-    favorites = await response.json();
-    renderFavorites();
-  } catch (error) {
-    showStatus(error.message, true);
-  }
-}
-
-function renderFavorites() {
-  favoritesList.replaceChildren();
-  favoritesCount.textContent = String(favorites.length);
-
-  if (favorites.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'empty-state';
-    empty.textContent = 'Здесь появятся палитры, которые вы сохраните.';
-    favoritesList.append(empty);
-    return;
-  }
-
-  favorites.forEach((favorite) => {
-    const item = document.createElement('article');
-    item.className = 'favorite-item';
-    const swatches = document.createElement('div');
-    swatches.className = 'favorite-swatches';
-    favorite.colors.forEach((hex) => {
-      const swatch = document.createElement('span');
-      swatch.className = 'favorite-swatch';
-      swatch.style.backgroundColor = hex;
-      swatch.title = hex;
-      swatches.append(swatch);
-    });
-
-    const label = document.createElement('span');
-    label.className = 'favorite-label';
-    label.textContent = favorite.colors[0];
-    const removeButton = document.createElement('button');
-    removeButton.className = 'text-button';
-    removeButton.type = 'button';
-    removeButton.textContent = 'Удалить';
-    removeButton.addEventListener('click', () => removeFavorite(favorite.id));
-    item.append(swatches, label, removeButton);
-    favoritesList.append(item);
-  });
-}
-
-async function saveFavorite() {
-  if (currentColors.length !== 5) {
-    showStatus('Сначала выберите корректный цвет.', true);
-    return;
-  }
-  try {
-    const response = await fetch('/api/favorites', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ colors: currentColors }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Не удалось сохранить палитру.');
-    await loadFavorites();
-    showStatus('Палитра добавлена в избранное.');
-  } catch (error) {
-    showStatus(error.message, true);
-  }
-}
-
-async function removeFavorite(id) {
-  try {
-    const response = await fetch(`/api/favorites/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Не удалось удалить палитру.');
-    await loadFavorites();
-    showStatus('Палитра удалена из избранного.');
-  } catch (error) {
-    showStatus(error.message, true);
-  }
-}
-
 function navigateTo(page) {
-  document.querySelectorAll('[data-page]').forEach((button) => {
-    if (button.classList.contains('nav-link')) {
-      button.classList.toggle('is-active', button.dataset.page === page);
-    }
+  document.querySelectorAll('.nav-link[data-page]').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.page === page);
   });
+  const showGradient = page === 'gradient';
+  paletteGrid.hidden = showGradient;
+  paletteGradient.hidden = !showGradient;
   showStatus('');
-}
-
-function moveGradientButton() {
-  const button = document.querySelector('#gradient-button');
-  const bounds = button.getBoundingClientRect();
-  const margin = 12;
-  const maxLeft = Math.max(margin, document.documentElement.clientWidth - bounds.width - margin);
-  const maxTop = Math.max(margin, document.documentElement.clientHeight - bounds.height - margin);
-  let nextLeft = margin + Math.random() * (maxLeft - margin);
-  let nextTop = margin + Math.random() * (maxTop - margin);
-
-  if (Math.hypot(nextLeft - bounds.left, nextTop - bounds.top) < 80) {
-    if (maxLeft - margin >= maxTop - margin && maxLeft > margin) {
-      nextLeft = bounds.left - margin > (maxLeft - margin) / 2 ? margin : maxLeft;
-    } else if (maxTop > margin) {
-      nextTop = bounds.top - margin > (maxTop - margin) / 2 ? margin : maxTop;
-    }
-  }
-
-  if (button.style.position !== 'fixed') {
-    button.style.position = 'fixed';
-    button.style.left = `${bounds.left}px`;
-    button.style.top = `${bounds.top}px`;
-    requestAnimationFrame(() => {
-      button.style.left = `${nextLeft}px`;
-      button.style.top = `${nextTop}px`;
-    });
-    return;
-  }
-
-  button.style.left = `${nextLeft}px`;
-  button.style.top = `${nextTop}px`;
 }
 
 colorPicker.addEventListener('input', () => updateColor(colorPicker.value.toUpperCase()));
@@ -239,7 +124,6 @@ hexInput.addEventListener('change', validateHexInput);
 hexInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') validateHexInput();
 });
-saveButton.addEventListener('click', saveFavorite);
 document.querySelector('#click-button').addEventListener('click', () => {
   clicks += 1;
   clickCount.textContent = String(clicks);
@@ -247,7 +131,5 @@ document.querySelector('#click-button').addEventListener('click', () => {
 document.querySelectorAll('[data-page]').forEach((button) => {
   button.addEventListener('click', () => navigateTo(button.dataset.page));
 });
-document.querySelector('#gradient-button').addEventListener('click', moveGradientButton);
 
 loadPalette(colorPicker.value);
-loadFavorites();

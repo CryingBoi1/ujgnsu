@@ -16,7 +16,7 @@
         </a>
         <nav class="site-nav" aria-label="Основная навигация">
           <button class="nav-link is-active" type="button" data-page="palette">Палитра</button>
-          <button class="nav-link gradient-button" id="gradient-button" type="button">Градиент</button>
+          <button class="nav-link" id="gradient-button" type="button" data-page="gradient">Градиент</button>
         </nav>
       </header>
 
@@ -60,23 +60,10 @@
                 <p class="eyebrow">ШАГ 2</p>
                 <h2 id="palette-heading">Ваша палитра</h2>
               </div>
-              <button class="button button-secondary" id="save-palette" type="button">
-                <span aria-hidden="true">♡</span> В избранное
-              </button>
             </div>
             <p class="section-copy">Дополнительные оттенки построены на сочетании с дополнительным цветом.</p>
             <div class="palette-grid" id="palette-grid" aria-live="polite"></div>
-          </section>
-
-          <section class="panel favorites-panel" aria-labelledby="favorites-heading">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">ВАША КОЛЛЕКЦИЯ</p>
-                <h2 id="favorites-heading">Избранные палитры</h2>
-              </div>
-              <span class="count-badge" id="favorites-count">0</span>
-            </div>
-            <div class="favorites-list" id="favorites-list"></div>
+            <div class="palette-gradient" id="palette-gradient" role="img" hidden></div>
           </section>
 
           <section class="panel clicker-panel" aria-labelledby="clicker-heading">
