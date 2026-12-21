@@ -24,18 +24,28 @@ function hexToRgb(hex) {
 
 async function loadPalette(hex) {
   try {
-    const response = await fetch(`/api/palette?hex=${encodeURIComponent(hex)}`);
+    const response = await fetch('/api/palette/state', hex
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ color: hex }),
+        }
+      : undefined);
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error || 'Не удалось построить палитру.');
     }
+    colorPicker.value = data.color;
+    hexInput.value = data.color.slice(1);
     renderPalette(data.colors, data.textColors);
+    showStatus('');
   } catch (error) {
     paletteGrid.replaceChildren();
     paletteGradient.style.background = '';
     paletteGradient.removeAttribute('aria-label');
     colorError.textContent = error.message;
     hexInput.setAttribute('aria-invalid', 'true');
+    showStatus(error.message, true);
   }
 }
 
@@ -132,4 +142,4 @@ document.querySelectorAll('[data-page]').forEach((button) => {
   button.addEventListener('click', () => navigateTo(button.dataset.page));
 });
 
-loadPalette(colorPicker.value);
+loadPalette();
