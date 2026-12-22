@@ -60,8 +60,12 @@
                 <p class="eyebrow">ШАГ 2</p>
                 <h2 id="palette-heading">Ваша палитра</h2>
               </div>
+              <div class="palette-actions">
+                <button class="button button-primary" id="add-color" type="button">Добавить цвет</button>
+                <button class="button button-secondary" id="remove-color" type="button" hidden>Убрать последний</button>
+              </div>
             </div>
-            <p class="section-copy">Дополнительные оттенки построены на сочетании с дополнительным цветом.</p>
+            <p class="section-copy">Добавляйте и убирайте цвета. При смене основного цвета палитра сдвигается.</p>
             <div class="palette-grid" id="palette-grid" aria-live="polite"></div>
             <div class="palette-gradient" id="palette-gradient" role="img" hidden></div>
           </section>

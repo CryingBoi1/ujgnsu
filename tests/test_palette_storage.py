@@ -36,6 +36,10 @@ class PaletteStorageTests(unittest.TestCase):
             )
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json["color"], "#12AB34")
+            self.assertEqual(
+                response.json["colors"],
+                ["#12AB34", *initial.json["colors"][:-1]],
+            )
             self.assertEqual(self.put_options["access"], "private")
             self.assertEqual(self.put_options["content_type"], "application/json")
             self.assertTrue(self.put_options["allow_overwrite"])
@@ -53,6 +57,54 @@ class PaletteStorageTests(unittest.TestCase):
             self.assertEqual(
                 json.loads(self.objects[stored_path]),
                 {"color": "#12AB34", "colors": response.json["colors"]},
+            )
+
+    def test_add_color_extends_palette_past_five_colors(self):
+        with patch.object(blob, "get_blob", side_effect=self.get_blob), patch.object(
+            blob, "put_blob", side_effect=self.put_blob
+        ):
+            self.client.get("/api/palette/state")
+            response = None
+            for _ in range(25):
+                response = self.client.post(
+                    "/api/palette/state",
+                    json={"action": "add_color"},
+                )
+                self.assertEqual(response.status_code, 200)
+
+            self.assertEqual(len(response.json["colors"]), 30)
+            self.assertEqual(response.json["colors"][0], "#3B82F6")
+            self.assertEqual(
+                self.client.get("/api/palette/state").json["colors"],
+                response.json["colors"],
+            )
+
+    def test_removes_last_added_color_but_keeps_five_base_colors(self):
+        with patch.object(blob, "get_blob", side_effect=self.get_blob), patch.object(
+            blob, "put_blob", side_effect=self.put_blob
+        ):
+            initial = self.client.get("/api/palette/state")
+            added = self.client.post(
+                "/api/palette/state",
+                json={"action": "add_color"},
+            )
+            removed = self.client.post(
+                "/api/palette/state",
+                json={"action": "remove_last_color"},
+            )
+
+            self.assertEqual(len(added.json["colors"]), 6)
+            self.assertEqual(removed.status_code, 200)
+            self.assertEqual(removed.json["colors"], initial.json["colors"])
+
+            rejected = self.client.post(
+                "/api/palette/state",
+                json={"action": "remove_last_color"},
+            )
+            self.assertEqual(rejected.status_code, 400)
+            self.assertEqual(
+                self.client.get("/api/palette/state").json["colors"],
+                initial.json["colors"],
             )
 
     def test_rejects_invalid_color_without_writing_blob(self):

@@ -3,10 +3,14 @@ const hexInput = document.querySelector('#hex-input');
 const colorError = document.querySelector('#color-error');
 const paletteGrid = document.querySelector('#palette-grid');
 const paletteGradient = document.querySelector('#palette-gradient');
+const addColorButton = document.querySelector('#add-color');
+const removeColorButton = document.querySelector('#remove-color');
 const appStatus = document.querySelector('#app-status');
 const clickCount = document.querySelector('#click-count');
 
 let clicks = 0;
+let paletteRequestQueue = Promise.resolve();
+let lastQueuedColor = null;
 
 function showStatus(message, isError = false) {
   appStatus.textContent = message;
@@ -22,13 +26,14 @@ function hexToRgb(hex) {
   };
 }
 
-async function loadPalette(hex) {
+async function loadPalette(hex, action) {
   try {
-    const response = await fetch('/api/palette/state', hex
+    const body = hex ? { color: hex } : action ? { action } : null;
+    const response = await fetch('/api/palette/state', body
       ? {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ color: hex }),
+          body: JSON.stringify(body),
         }
       : undefined);
     const data = await response.json();
@@ -37,16 +42,25 @@ async function loadPalette(hex) {
     }
     colorPicker.value = data.color;
     hexInput.value = data.color.slice(1);
+    if (!lastQueuedColor) lastQueuedColor = data.color;
     renderPalette(data.colors, data.textColors);
     showStatus('');
   } catch (error) {
     paletteGrid.replaceChildren();
     paletteGradient.style.background = '';
     paletteGradient.removeAttribute('aria-label');
+    removeColorButton.hidden = true;
     colorError.textContent = error.message;
     hexInput.setAttribute('aria-invalid', 'true');
     showStatus(error.message, true);
+    if (hex && lastQueuedColor === hex) lastQueuedColor = null;
   }
+}
+
+function enqueuePaletteLoad(hex, action) {
+  if (hex && hex === lastQueuedColor) return;
+  if (hex) lastQueuedColor = hex;
+  paletteRequestQueue = paletteRequestQueue.then(() => loadPalette(hex, action));
 }
 
 function renderPalette(colors, textColors) {
@@ -57,6 +71,7 @@ function renderPalette(colors, textColors) {
     .map((color, index) => `${color} ${(index / (colors.length - 1)) * 100}%`)
     .join(', ')})`;
   paletteGradient.setAttribute('aria-label', `Градиент из цветов: ${colors.join(', ')}`);
+  removeColorButton.hidden = colors.length <= 5;
 
   colors.forEach((hex, index) => {
     const rgb = hexToRgb(hex);
@@ -106,7 +121,7 @@ function createCopyButton(label, value) {
 function updateColor(hex) {
   hexInput.value = hex.slice(1);
   colorPicker.value = hex;
-  loadPalette(hex);
+  enqueuePaletteLoad(hex);
 }
 
 function validateHexInput() {
@@ -129,7 +144,7 @@ function navigateTo(page) {
   showStatus('');
 }
 
-colorPicker.addEventListener('input', () => updateColor(colorPicker.value.toUpperCase()));
+colorPicker.addEventListener('change', () => updateColor(colorPicker.value.toUpperCase()));
 hexInput.addEventListener('change', validateHexInput);
 hexInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') validateHexInput();
@@ -138,8 +153,12 @@ document.querySelector('#click-button').addEventListener('click', () => {
   clicks += 1;
   clickCount.textContent = String(clicks);
 });
+addColorButton.addEventListener('click', () => enqueuePaletteLoad(null, 'add_color'));
+removeColorButton.addEventListener('click', () => {
+  enqueuePaletteLoad(null, 'remove_last_color');
+});
 document.querySelectorAll('[data-page]').forEach((button) => {
   button.addEventListener('click', () => navigateTo(button.dataset.page));
 });
 
-loadPalette();
+enqueuePaletteLoad();

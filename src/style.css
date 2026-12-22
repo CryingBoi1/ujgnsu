@@ -239,6 +239,12 @@ h2 {
   margin-bottom: 11px;
 }
 
+.palette-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .palette-section > .section-copy {
   margin-bottom: 18px;
 }
@@ -268,6 +274,16 @@ h2 {
 
 .button-primary:hover {
   background: var(--accent-dark);
+}
+
+.button-secondary {
+  border-color: #e3e8f4;
+  background: white;
+  color: #4a5b84;
+}
+
+.button-secondary:hover {
+  background: var(--soft-blue);
 }
 
 .palette-grid {

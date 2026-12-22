@@ -78,6 +78,11 @@ def get_palette(hex_value):
     return colors
 
 
+def get_next_palette_color(hex_value):
+    hue, saturation, lightness = rgb_to_hls_values(*hex_to_rgb(hex_value))
+    return hls_to_hex((hue + 30) % 360, lightness, saturation)
+
+
 def get_text_color(hex_value):
     red, green, blue = hex_to_rgb(hex_value)
     luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
@@ -101,7 +106,7 @@ def load_palette_state(client_id):
         if (
             color is None
             or not isinstance(colors, list)
-            or len(colors) != len(HARMONY_OFFSETS)
+            or len(colors) < len(HARMONY_OFFSETS)
             or any(normalize_hex(value) is None for value in colors)
         ):
             raise ValueError("Сохранённая палитра повреждена.")
@@ -114,8 +119,7 @@ def load_palette_state(client_id):
     }
 
 
-def save_palette_state(client_id, color):
-    colors = get_palette(color)
+def save_palette_state(client_id, color, colors):
     blob.put_blob(
         palette_state_path(client_id),
         json.dumps({"color": color, "colors": colors}).encode("utf-8"),
@@ -176,12 +180,34 @@ def get_palette_state_api():
 @app.post("/api/palette/state")
 def save_palette_state_api():
     data = request.get_json(silent=True)
-    color = normalize_hex(data.get("color")) if isinstance(data, dict) else None
-    if color is None:
-        return jsonify({"error": "Введите HEX-код из 6 символов."}), 400
-
     client_id, is_new_client = get_client_id()
-    colors = save_palette_state(client_id, color)
+
+    if isinstance(data, dict) and data.get("action") in (
+        "add_color",
+        "remove_last_color",
+    ):
+        if set(data) != {"action"}:
+            return jsonify({"error": "Некорректный запрос палитры."}), 400
+        state = load_palette_state(client_id)
+        color = state["color"]
+        if data["action"] == "add_color":
+            colors = state["colors"] + [
+                get_next_palette_color(state["colors"][-1])
+            ]
+        else:
+            if len(state["colors"]) <= len(HARMONY_OFFSETS):
+                return jsonify({
+                    "error": "В палитре должно оставаться не менее пяти цветов."
+                }), 400
+            colors = state["colors"][:-1]
+    else:
+        color = normalize_hex(data.get("color")) if isinstance(data, dict) else None
+        if color is None:
+            return jsonify({"error": "Введите HEX-код из 6 символов."}), 400
+        previous_state = load_palette_state(client_id)
+        colors = [color, *previous_state["colors"][:-1]]
+
+    save_palette_state(client_id, color, colors)
     response = jsonify({
         "color": color,
         "colors": colors,
