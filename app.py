@@ -16,6 +16,7 @@ load_dotenv(APP_ROOT / ".env.local")
 app = Flask(__name__, static_folder="src", static_url_path="/src")
 
 HARMONY_OFFSETS = [0, 180, 150, 210, 30]
+MAX_PALETTE_COLORS = 10
 HEX_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
 CLIENT_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 CLIENT_ID_COOKIE = "colorpicker_client_id"
@@ -110,7 +111,7 @@ def load_palette_state(client_id):
             or any(normalize_hex(value) is None for value in colors)
         ):
             raise ValueError("Сохранённая палитра повреждена.")
-        colors = [normalize_hex(value) for value in colors]
+        colors = [normalize_hex(value) for value in colors[:MAX_PALETTE_COLORS]]
 
     return {
         "color": color,
@@ -191,6 +192,10 @@ def save_palette_state_api():
         state = load_palette_state(client_id)
         color = state["color"]
         if data["action"] == "add_color":
+            if len(state["colors"]) >= MAX_PALETTE_COLORS:
+                return jsonify({
+                    "error": "В палитре может быть не более десяти цветов."
+                }), 409
             colors = state["colors"] + [
                 get_next_palette_color(state["colors"][-1])
             ]
@@ -205,7 +210,9 @@ def save_palette_state_api():
         if color is None:
             return jsonify({"error": "Введите HEX-код из 6 символов."}), 400
         previous_state = load_palette_state(client_id)
-        colors = [color, *previous_state["colors"][:-1]]
+        colors = get_palette(color)
+        while len(colors) < len(previous_state["colors"]):
+            colors.append(get_next_palette_color(colors[-1]))
 
     save_palette_state(client_id, color, colors)
     response = jsonify({

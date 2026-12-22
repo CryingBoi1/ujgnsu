@@ -8,6 +8,7 @@ const removeColorButton = document.querySelector('#remove-color');
 const appStatus = document.querySelector('#app-status');
 const clickCount = document.querySelector('#click-count');
 
+const MAX_PALETTE_COLORS = 10;
 let clicks = 0;
 let paletteRequestQueue = Promise.resolve();
 let lastQueuedColor = null;
@@ -52,6 +53,7 @@ async function loadPalette(hex, action) {
     removeColorButton.hidden = true;
     colorError.textContent = error.message;
     hexInput.setAttribute('aria-invalid', 'true');
+    addColorButton.disabled = false;
     showStatus(error.message, true);
     if (hex && lastQueuedColor === hex) lastQueuedColor = null;
   }
@@ -72,6 +74,7 @@ function renderPalette(colors, textColors) {
     .join(', ')})`;
   paletteGradient.setAttribute('aria-label', `Градиент из цветов: ${colors.join(', ')}`);
   removeColorButton.hidden = colors.length <= 5;
+  addColorButton.disabled = colors.length >= MAX_PALETTE_COLORS;
 
   colors.forEach((hex, index) => {
     const rgb = hexToRgb(hex);
