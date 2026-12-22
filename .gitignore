@@ -7,4 +7,3 @@ npm-debug.log*
 __pycache__/
 *.py[cod]
 favorites.json
-palette_states.sqlite3*

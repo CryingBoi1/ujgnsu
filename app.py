@@ -1,16 +1,17 @@
-from contextlib import closing
 from colorsys import rgb_to_hls
 import json
 from pathlib import Path
 import re
-import sqlite3
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
+from vercel.blob import BlobError, sync as blob
 
 
 APP_ROOT = Path(__file__).resolve().parent
-PALETTE_DATABASE = APP_ROOT / "palette_states.sqlite3"
+PALETTE_PREFIX = "palette-states"
+load_dotenv(APP_ROOT / ".env.local")
 
 app = Flask(__name__, static_folder="src", static_url_path="/src")
 
@@ -83,29 +84,20 @@ def get_text_color(hex_value):
     return "#172033" if luminance > 0.55 else "#FFFFFF"
 
 
-def load_palette_state(client_id):
-    with closing(sqlite3.connect(PALETTE_DATABASE)) as connection:
-        with connection:
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS palette_states (
-                    client_id TEXT PRIMARY KEY,
-                    color TEXT NOT NULL,
-                    colors TEXT NOT NULL
-                )
-                """
-            )
-            row = connection.execute(
-                "SELECT color, colors FROM palette_states WHERE client_id = ?",
-                (client_id,),
-            ).fetchone()
+def palette_state_path(client_id):
+    return f"{PALETTE_PREFIX}/{client_id}.json"
 
-    if row is None:
+
+def load_palette_state(client_id):
+    try:
+        result = blob.get_blob(palette_state_path(client_id), access="private")
+    except FileNotFoundError:
         color = DEFAULT_COLOR
         colors = get_palette(color)
     else:
-        color = normalize_hex(row[0])
-        colors = json.loads(row[1])
+        state = json.loads(result.body)
+        color = normalize_hex(state.get("color")) if isinstance(state, dict) else None
+        colors = state.get("colors") if isinstance(state, dict) else None
         if (
             color is None
             or not isinstance(colors, list)
@@ -124,27 +116,14 @@ def load_palette_state(client_id):
 
 def save_palette_state(client_id, color):
     colors = get_palette(color)
-    with closing(sqlite3.connect(PALETTE_DATABASE)) as connection:
-        with connection:
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS palette_states (
-                    client_id TEXT PRIMARY KEY,
-                    color TEXT NOT NULL,
-                    colors TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                INSERT INTO palette_states (client_id, color, colors)
-                VALUES (?, ?, ?)
-                ON CONFLICT(client_id) DO UPDATE SET
-                    color = excluded.color,
-                    colors = excluded.colors
-                """,
-                (client_id, color, json.dumps(colors)),
-            )
+    blob.put_blob(
+        palette_state_path(client_id),
+        json.dumps({"color": color, "colors": colors}).encode("utf-8"),
+        access="private",
+        content_type="application/json",
+        allow_overwrite=True,
+        cache_control_max_age=0,
+    )
     return colors
 
 
@@ -211,10 +190,10 @@ def save_palette_state_api():
     return set_client_cookie(response, client_id, is_new_client)
 
 
-@app.errorhandler(sqlite3.Error)
+@app.errorhandler(BlobError)
 def handle_palette_storage_error(error):
-    app.logger.exception("Не удалось получить доступ к локальному хранилищу палитр.")
-    return jsonify({"error": "Не удалось получить доступ к локальному хранилищу палитр."}), 500
+    app.logger.exception("Не удалось получить доступ к Vercel Blob.")
+    return jsonify({"error": "Не удалось получить доступ к облачному хранилищу палитр."}), 502
 
 
 if __name__ == "__main__":
